@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "954291273784",
+    "project_id": "medikart-eec6d",
+    "storage_bucket": "medikart-eec6d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:954291273784:android:9f5c79808e19e2e8d9a6cd",
+        "android_client_info": {
+          "package_name": "com.example.medikart_v1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdiTMLo6xwVdgYgPVfCz6FzDug-iSa1TM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
