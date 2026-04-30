@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -36,13 +38,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// ✅✅✅ FIX: DEFINE THE DATA CLASSES AT THE TOP LEVEL ✅✅✅
+// ── Design tokens ─────────────────────────────────────────────────
+private val MKGreenPrimary  = Color(0xFF2E7D32)
+private val MKGreenDark     = Color(0xFF1B5E20)
+private val MKGreenLight    = Color(0xFF43A047)
+private val MKAccentLime    = Color(0xFFAED581)
+private val MKPageBg        = Color(0xFFF1F8E9)
+private val MKHeaderGrad    = Brush.verticalGradient(listOf(Color(0xFF1B5E20), Color(0xFF2E7D32)))
+private val MKButtonGrad    = Brush.verticalGradient(listOf(Color(0xFF43A047), Color(0xFF1B5E20)))
+
 data class Promotion(val imageRes: Int)
 data class ProductCategory(val id: String, val name: String, val imageRes: Int)
 data class Product(val id: String, val name: String, val description: String, val price: Float, val imageRes: Int, val categoryId: String)
 
-
-// --- Mock Data Repository (In a real app, this would be in a ViewModel) ---
 object MockData {
     val promotions = listOf(
         Promotion(R.drawable.promo_banner_1),
@@ -69,10 +77,6 @@ object MockData {
     }
 }
 
-
-/**
- * Main Composable that orchestrates the navigation within the MediKart feature.
- */
 @Composable
 fun MediKartFeature(onBack: () -> Unit) {
     var currentSubScreen by remember { mutableStateOf("home") }
@@ -126,32 +130,111 @@ fun MediKartScreen(
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val filteredProducts =
-        if (searchQuery.isBlank()) {
-            MockData.allProducts
-        } else {
-            MockData.allProducts.filter { it.name.contains(searchQuery, ignoreCase = true) }
-        }
+        if (searchQuery.isBlank()) MockData.allProducts
+        else MockData.allProducts.filter { it.name.contains(searchQuery, ignoreCase = true) }
 
-    Scaffold(
-        topBar = { TopBar(onBack) },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onCartClick) {
-                Icon(Icons.Default.ShoppingCart, contentDescription = "Cart")
-            }
-        }
-    ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .background(Color(0xFFF0F0F0))
-        ) {
-            item { SearchBar(value = searchQuery, onValueChange = { searchQuery = it }) }
+    val cartItemCount = cart.values.sum()
+
+    Box(modifier = Modifier.fillMaxSize().background(MKPageBg)) {
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+
+            // ── Header ────────────────────────────────────────────
             item {
-                SectionTitle("Deals & Promotions")
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MKHeaderGrad)
+                        .padding(top = 36.dp, bottom = 20.dp, start = 8.dp, end = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                IconButton(onClick = onBack) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("NirogiKart", fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.White)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = MKAccentLime, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        "Danapur, Khagaul, Patna, Bihar",
+                                        fontSize = 12.sp,
+                                        color = MKAccentLime,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        // Cart badge button
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.2f))
+                                    .clickable { onCartClick() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.ShoppingCart, contentDescription = "Cart", tint = Color.White, modifier = Modifier.size(26.dp))
+                            }
+                            if (cartItemCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(MKAccentLime),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(cartItemCount.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MKGreenDark)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Search bar ────────────────────────────────────────
+            item {
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Search medicines & products", color = MKGreenPrimary.copy(alpha = 0.5f)) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MKGreenLight) },
+                        shape = RoundedCornerShape(50),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MKGreenLight,
+                            unfocusedBorderColor = MKGreenPrimary.copy(alpha = 0.3f),
+                            unfocusedContainerColor = Color.White,
+                            focusedContainerColor = Color.White
+                        ),
+                        singleLine = true
+                    )
+                }
+            }
+
+            // ── Promotions ────────────────────────────────────────
+            item {
+                MKSectionTitle("🏷  Deals & Promotions")
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     items(MockData.promotions) { promotion ->
                         Image(
@@ -160,14 +243,18 @@ fun MediKartScreen(
                             modifier = Modifier
                                 .width(300.dp)
                                 .height(150.dp)
-                                .clip(RoundedCornerShape(12.dp)),
+                                .shadow(6.dp, RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(16.dp)),
                             contentScale = ContentScale.Crop
                         )
                     }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
             }
+
+            // ── Categories ────────────────────────────────────────
             item {
-                SectionTitle("Shop by Category")
+                MKSectionTitle("🗂  Shop by Category")
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     modifier = Modifier
@@ -177,18 +264,24 @@ fun MediKartScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(MockData.categories) { category ->
-                        CategoryCard(category, onClick = { onCategoryClick(category.id) })
+                        MKCategoryCard(category, onClick = { onCategoryClick(category.id) })
                     }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
             }
-            item { SectionTitle(if (searchQuery.isBlank()) "Popular Products" else "Search Results") }
+
+            // ── Products ──────────────────────────────────────────
+            item {
+                MKSectionTitle(if (searchQuery.isBlank()) "💊  Popular Products" else "🔍  Search Results")
+            }
             items(filteredProducts) { product ->
-                ProductCard(
+                MKProductCard(
                     product = product,
                     quantity = cart.getOrDefault(product, 0),
                     onQuantityChange = { newQuantity -> onUpdateCart(product, newQuantity) }
                 )
             }
+            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 }
@@ -202,38 +295,53 @@ fun CategoryProductScreen(
     onUpdateCart: (Product, Int) -> Unit
 ) {
     val products = MockData.getProductsForCategory(category.id)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(category.name, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+
+    Box(modifier = Modifier.fillMaxSize().background(MKPageBg)) {
+        Column {
+            // Header
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MKHeaderGrad)
+                    .padding(top = 36.dp, bottom = 20.dp, start = 8.dp, end = 22.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(category.name, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.White)
+                        Text("Browse all ${category.name.lowercase()} products", fontSize = 12.sp, color = MKAccentLime)
                     }
                 }
-            )
-        }
-    ) { paddingValues ->
-        LazyColumn(modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-            .background(Color(0xFFF0F0F0))) {
-            if (products.isEmpty()) {
-                item {
-                    Text(
-                        "No products found in this category.",
-                        modifier = Modifier.padding(16.dp),
-                        textAlign = TextAlign.Center
-                    )
+            }
+
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                if (products.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("No products found in this category.", textAlign = TextAlign.Center, color = MKGreenPrimary.copy(alpha = 0.6f), fontSize = 16.sp)
+                        }
+                    }
+                } else {
+                    items(products) { product ->
+                        MKProductCard(
+                            product = product,
+                            quantity = cart.getOrDefault(product, 0),
+                            onQuantityChange = { newQuantity -> onUpdateCart(product, newQuantity) }
+                        )
+                    }
                 }
-            } else {
-                items(products) { product ->
-                    ProductCard(
-                        product = product,
-                        quantity = cart.getOrDefault(product, 0),
-                        onQuantityChange = { newQuantity -> onUpdateCart(product, newQuantity) }
-                    )
-                }
+                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
         }
     }
@@ -246,120 +354,129 @@ fun CartScreen(
     onBack: () -> Unit,
     onUpdateCart: (Product, Int) -> Unit
 ) {
-    // ✅ FIX: Explicitly convert to Double for sumOf
     val total = cart.entries.sumOf { (product, quantity) -> (product.price * quantity).toDouble() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Your Cart", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        },
-        bottomBar = {
-            if (cart.isNotEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(8.dp)) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Grand Total: ₹%.2f".format(total), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = { /* TODO */ }, modifier = Modifier.fillMaxWidth()) {
-                            Text("PROCEED TO CHECKOUT")
+    Box(modifier = Modifier.fillMaxSize().background(MKPageBg)) {
+        Column {
+            // Header
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MKHeaderGrad)
+                    .padding(top = 36.dp, bottom = 20.dp, start = 8.dp, end = 22.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
                         }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text("Your Cart", fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.White)
+                        Text(
+                            if (cart.isEmpty()) "No items yet" else "${cart.values.sum()} item(s) added",
+                            fontSize = 12.sp, color = MKAccentLime
+                        )
                     }
                 }
             }
-        }
-    ) { paddingValues ->
-        LazyColumn(modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-            .background(Color(0xFFF0F0F0))) {
-            if (cart.isEmpty()) {
-                item {
-                    Text(
-                        "Your cart is empty.",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        textAlign = TextAlign.Center,
-                        fontSize = 18.sp
-                    )
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = if (cart.isNotEmpty()) 140.dp else 24.dp)
+                ) {
+                    if (cart.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = MKGreenPrimary.copy(alpha = 0.3f), modifier = Modifier.size(72.dp))
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Text("Your cart is empty.", fontSize = 18.sp, color = MKGreenPrimary.copy(alpha = 0.5f))
+                                }
+                            }
+                        }
+                    } else {
+                        items(cart.keys.toList()) { product ->
+                            MKProductCard(
+                                product = product,
+                                quantity = cart.getOrDefault(product, 0),
+                                onQuantityChange = { newQuantity -> onUpdateCart(product, newQuantity) }
+                            )
+                        }
+                    }
                 }
-            } else {
-                items(cart.keys.toList()) { product ->
-                    ProductCard(
-                        product = product,
-                        quantity = cart.getOrDefault(product, 0),
-                        onQuantityChange = { newQuantity -> onUpdateCart(product, newQuantity) }
-                    )
+
+                // Checkout bar pinned at bottom
+                if (cart.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .shadow(12.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                            .background(Color.White)
+                            .padding(20.dp)
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Grand Total", fontSize = 14.sp, color = MKGreenPrimary.copy(alpha = 0.7f))
+                                Text("₹%.2f".format(total), fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = MKGreenDark)
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .shadow(6.dp, RoundedCornerShape(14.dp), ambientColor = MKGreenDark.copy(alpha = 0.3f), spotColor = MKGreenDark.copy(alpha = 0.3f))
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MKButtonGrad)
+                                    .clickable { /* TODO */ },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("PROCEED TO CHECKOUT  →", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TopBar(onBack: () -> Unit) {
-    TopAppBar(
-        title = {
-            Column {
-                Text("MediKart", fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.LocationOn, contentDescription = "Location", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Danapur, Khagaul, Patna, Bihar", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
-    )
-}
+// ── Shared UI components ──────────────────────────────────────────
 
 @Composable
-private fun SearchBar(value: String, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        placeholder = { Text("Search for medicines & products") },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
-        shape = RoundedCornerShape(50),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = Color.LightGray,
-            unfocusedContainerColor = Color.White,
-            focusedContainerColor = Color.White
-        ),
-        singleLine = true
-    )
-}
-
-@Composable
-private fun SectionTitle(title: String) {
+private fun MKSectionTitle(title: String) {
     Text(
         text = title,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
+        color = MKGreenDark,
         modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 16.dp)
     )
 }
 
 @Composable
-private fun CategoryCard(category: ProductCategory, onClick: () -> Unit) {
+private fun MKCategoryCard(category: ProductCategory, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .shadow(4.dp, RoundedCornerShape(14.dp), ambientColor = MKGreenPrimary.copy(alpha = 0.1f), spotColor = MKGreenPrimary.copy(alpha = 0.1f))
+            .clip(RoundedCornerShape(14.dp))
             .background(Color.White)
             .clickable(onClick = onClick)
             .padding(8.dp)
@@ -373,19 +490,19 @@ private fun CategoryCard(category: ProductCategory, onClick: () -> Unit) {
             contentScale = ContentScale.Crop
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Text(category.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text(category.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, color = MKGreenDark)
     }
 }
 
 @Composable
-private fun ProductCard(product: Product, quantity: Int, onQuantityChange: (Int) -> Unit) {
-    Card(
+private fun MKProductCard(product: Product, quantity: Int, onQuantityChange: (Int) -> Unit) {
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .shadow(4.dp, RoundedCornerShape(12.dp), ambientColor = MKGreenPrimary.copy(alpha = 0.08f), spotColor = MKGreenPrimary.copy(alpha = 0.08f))
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(
@@ -398,36 +515,43 @@ private fun ProductCard(product: Product, quantity: Int, onQuantityChange: (Int)
             )
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(product.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(product.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MKGreenDark)
                 Text(product.description, fontSize = 14.sp, color = Color.Gray)
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("₹%.2f".format(product.price), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text("₹%.2f".format(product.price), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = MKGreenLight)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            QuantitySelector(quantity = quantity, onQuantityChange = onQuantityChange)
+            MKQuantitySelector(quantity = quantity, onQuantityChange = onQuantityChange)
         }
     }
 }
 
 @Composable
-private fun QuantitySelector(quantity: Int, onQuantityChange: (Int) -> Unit) {
+private fun MKQuantitySelector(quantity: Int, onQuantityChange: (Int) -> Unit) {
     if (quantity == 0) {
-        Button(onClick = { onQuantityChange(1) }, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
-            Text("ADD")
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(MKButtonGrad)
+                .clickable { onQuantityChange(1) }
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("ADD", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp)
         }
     } else {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.primary)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MKButtonGrad)
         ) {
-            IconButton(onClick = { onQuantityChange(quantity - 1) }) {
-                Icon(Icons.Default.Delete, contentDescription = "Decrease quantity", tint = Color.White) // ✅ FIX: Use Remove
+            IconButton(onClick = { onQuantityChange(quantity - 1) }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Delete, contentDescription = "Decrease", tint = Color.White, modifier = Modifier.size(18.dp))
             }
-            Text(text = quantity.toString(), color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
-            IconButton(onClick = { onQuantityChange(quantity + 1) }) {
-                Icon(Icons.Default.Add, contentDescription = "Increase quantity", tint = Color.White)
+            Text(quantity.toString(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            IconButton(onClick = { onQuantityChange(quantity + 1) }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Add, contentDescription = "Increase", tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }
